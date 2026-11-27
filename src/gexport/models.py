@@ -9,19 +9,18 @@ from pydantic.json_schema import SkipJsonSchema
 from pydantic.main import BaseModel
 
 
-@final
 @unique
-class Action(Enum):
+class VisibilityAction(Enum):
     SHOW = "show"
     HIDE = "hide"
     LEAVE = "leave"
 
 
 @final
-class Layer(BaseModel):
+class Layer(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     layer: str
-    mask: Action | SkipJsonSchema[None] = None
+    mask: VisibilityAction | SkipJsonSchema[None] = None
 
 
 type VisibilityField = (
@@ -30,10 +29,10 @@ type VisibilityField = (
 
 
 @final
-class Group(BaseModel):
+class Group(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     group: str
-    default: Action | SkipJsonSchema[None] = None
+    default: VisibilityAction | SkipJsonSchema[None] = None
     show: VisibilityField = None
     hide: VisibilityField = None
     leave: VisibilityField = None
@@ -45,13 +44,13 @@ type CropField = list[Crop] | Crop | SkipJsonSchema[None]
 
 
 @final
-class ScaleFrom(BaseModel):
+class ScaleFrom(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     scale_from: str
 
 
 @final
-class WidthHeight(BaseModel):
+class WidthHeight(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     width: int | SkipJsonSchema[None] = None
     height: int | SkipJsonSchema[None] = None
@@ -62,30 +61,30 @@ type ResizeField = ScaleFrom | WidthHeight | float | SkipJsonSchema[None]
 
 
 @final
-class Export(BaseModel):
+class Export(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     id: str | SkipJsonSchema[None] = None
     origin: str | SkipJsonSchema[None] = None
     crop: CropField = None
     resize: ResizeField = None
-    default: Action | SkipJsonSchema[None] = None
+    default: VisibilityAction | SkipJsonSchema[None] = None
     show: VisibilityField = None
     hide: VisibilityField = None
     leave: VisibilityField = None
 
 
 @final
-class XCF(BaseModel):
+class XCF(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     resize: ResizeField = None
-    default: Action | SkipJsonSchema[None] = None
+    default: VisibilityAction | SkipJsonSchema[None] = None
     exports: (
         dict[Path, Export | None] | list[Path] | Path | SkipJsonSchema[None]
     ) = None
 
 
 @final
-class Manifest(BaseModel):
+class Manifest(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     database: Path
     crop: CropField = None

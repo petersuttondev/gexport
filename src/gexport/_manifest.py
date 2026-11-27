@@ -355,14 +355,14 @@ class Manifest:
 
 
 def _create_action_from_model(
-    action_model: models.Action | None,
+    action_model: models.VisibilityAction | None,
 ) -> Action | None:
     match action_model:
-        case models.Action.SHOW:
+        case models.VisibilityAction.SHOW:
             return Action.SHOW
-        case models.Action.HIDE:
+        case models.VisibilityAction.HIDE:
             return Action.HIDE
-        case models.Action.LEAVE:
+        case models.VisibilityAction.LEAVE:
             return Action.LEAVE
         case None:
             return None
