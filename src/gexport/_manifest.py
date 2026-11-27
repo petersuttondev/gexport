@@ -63,7 +63,7 @@ class WidthHeight:
 type Resize = Scale | ScaleFrom | WidthHeight
 
 
-class SupportsParent(Protocol):
+class _SupportsParent(Protocol):
     @property
     def default_action(self) -> Action: ...
 
@@ -81,7 +81,7 @@ class SupportsParent(Protocol):
 class Layer:
     def __init__(
         self,
-        parent: SupportsParent,
+        parent: _SupportsParent,
         action: Action | None = None,
         mask: Action | None = None,
         resize: Resize | None = None,
@@ -100,10 +100,11 @@ class Layer:
         return self._mask or self.parent.default_mask
 
 
-class DefaultsMixin(SupportsParent):
+class _DefaultsMixin(_SupportsParent):
+    @override
     def __init__(
         self,
-        parent: SupportsParent,
+        parent: _SupportsParent,
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
@@ -145,10 +146,11 @@ class DefaultsMixin(SupportsParent):
 
 
 @final
-class Group(DefaultsMixin, SupportsParent):
+class Group(_DefaultsMixin, _SupportsParent):
+    @override
     def __init__(
         self,
-        parent: SupportsParent,
+        parent: _SupportsParent,
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
@@ -210,7 +212,7 @@ class Group(DefaultsMixin, SupportsParent):
 
 
 @final
-class Export(DefaultsMixin, SupportsParent):
+class Export(_DefaultsMixin, _SupportsParent):
     def __init__(
         self,
         parent: XCF,
@@ -265,10 +267,10 @@ class Export(DefaultsMixin, SupportsParent):
 
 
 @final
-class XCF(DefaultsMixin, SupportsParent):
+class XCF(_DefaultsMixin, _SupportsParent):
     def __init__(
         self,
-        parent: SupportsParent,
+        parent: _SupportsParent,
         path: Path,
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
@@ -283,7 +285,7 @@ class XCF(DefaultsMixin, SupportsParent):
             default_resize,
         )
         self.path = path
-        self.exports: dict[Path, Export] = {}
+        self.exports: Final[dict[Path, Export]] = {}
 
     def add_export(
         self,
@@ -325,7 +327,7 @@ class Manifest:
         self.default_action = default_action
         self.default_mask = default_mask
         self.default_resize = default_resize
-        self.xcfs: dict[Path, XCF] = {}
+        self.xcfs: Final[dict[Path, XCF]] = {}
 
     def add_xcf(
         self,
