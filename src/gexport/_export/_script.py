@@ -11,7 +11,7 @@ from gexport._export._util import (
     console,
     open_duplicate,
     open_image,
-    rasterize_all_visible_vector_layers,
+    prepare_vector_layers,
     traverse,
 )
 from gexport._manifest import (
@@ -133,7 +133,7 @@ def _create_export(
         origin = Point(x_origin, y_origin)
 
     # GIMP 3.2.8 mishandles vector layers when cropping and scaling.
-    rasterize_all_visible_vector_layers(image)
+    prepare_vector_layers(export, image)
     offset = crop_image(export, image)
     offset = Point(offset.x - origin.x, offset.y - origin.y)
     cropped_width = image.get_width()

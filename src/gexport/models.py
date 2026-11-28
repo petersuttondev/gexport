@@ -16,11 +16,15 @@ class VisibilityAction(Enum):
     LEAVE = "leave"
 
 
+type RefreshField = bool | SkipJsonSchema[None]
+
+
 @final
 class Layer(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     layer: str
     mask: VisibilityAction | SkipJsonSchema[None] = None
+    refresh: RefreshField = None
 
 
 type VisibilityField = (
@@ -32,6 +36,7 @@ type VisibilityField = (
 class Group(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     group: str
+    refresh: RefreshField = None
     default: VisibilityAction | SkipJsonSchema[None] = None
     show: VisibilityField = None
     hide: VisibilityField = None
@@ -66,6 +71,7 @@ class Export(BaseModel, frozen=True):
     id: str | SkipJsonSchema[None] = None
     origin: str | SkipJsonSchema[None] = None
     crop: CropField = None
+    refresh: RefreshField = None
     resize: ResizeField = None
     default: VisibilityAction | SkipJsonSchema[None] = None
     show: VisibilityField = None
@@ -76,6 +82,7 @@ class Export(BaseModel, frozen=True):
 @final
 class XCF(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
+    refresh: RefreshField = None
     resize: ResizeField = None
     default: VisibilityAction | SkipJsonSchema[None] = None
     exports: (
@@ -88,6 +95,7 @@ class Manifest(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
     database: Path
     crop: CropField = None
+    refresh: RefreshField = None
     resize: ResizeField = None
     xcfs: dict[Path, XCF] | SkipJsonSchema[None] = None
 

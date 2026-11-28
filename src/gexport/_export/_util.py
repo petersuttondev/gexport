@@ -1,11 +1,14 @@
 from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from rich.console import Console
 
 from gexport._export._gi import Gimp, Gio
+
+if TYPE_CHECKING:
+    from gexport._manifest import Export
 
 console: Final = Console()
 
@@ -35,13 +38,24 @@ def open_duplicate(image: Gimp.Image) -> Generator[Gimp.Image]:
         duplicate.delete()
 
 
-def rasterize_all_visible_vector_layers(image: Gimp.Image) -> None:
-    for layer, _ in traverse(
+def prepare_vector_layers(export: Export, image: Gimp.Image) -> None:
+    for gimp_layer, path in traverse(
         image.get_layers(), include=lambda layer: layer.get_visible()
     ):
-        if isinstance(layer, Gimp.VectorLayer) and not layer.is_rasterized():  # noqa: SIM102
-            if not layer.rasterize():
-                raise RuntimeError(f"Failed to rasterize {layer.get_name()!r}")
+        if not isinstance(gimp_layer, Gimp.VectorLayer):
+            continue
+
+        if gimp_layer.is_rasterized():
+            if not export.get_layer(path).refresh:
+                continue
+            ok = gimp_layer.refresh()
+        else:
+            ok = gimp_layer.rasterize()
+
+        if not ok:
+            raise RuntimeError(
+                f"Failed to rasterize or refresh {gimp_layer.get_name()!r}"
+            )
 
 
 def _traverse(

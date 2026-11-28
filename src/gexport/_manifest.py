@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Final, Protocol, final, override
 
 from gexport import models
+from gexport._util import if_none
 
 
 @final
@@ -74,6 +75,9 @@ class _SupportsParent(Protocol):
     def default_mask(self) -> Action: ...
 
     @property
+    def default_refresh(self) -> bool: ...
+
+    @property
     def default_resize(self) -> Resize | None: ...
 
 
@@ -82,22 +86,27 @@ class Layer:
     def __init__(
         self,
         parent: _SupportsParent,
+        *,
         action: Action | None = None,
         mask: Action | None = None,
-        resize: Resize | None = None,
+        refresh: bool | None = None,
     ) -> None:
         self.parent = parent
         self._action = action
         self._mask = mask
-        self._resize = resize
+        self._refresh = refresh
 
     @property
     def action(self) -> Action:
-        return self._action or self.parent.default_action
+        return if_none(self._action, self.parent.default_action)
 
     @property
     def mask(self) -> Action:
-        return self._mask or self.parent.default_mask
+        return if_none(self._mask, self.parent.default_mask)
+
+    @property
+    def refresh(self) -> bool:
+        return if_none(self._refresh, self.parent.default_refresh)
 
 
 class _DefaultsMixin(_SupportsParent):
@@ -105,44 +114,44 @@ class _DefaultsMixin(_SupportsParent):
     def __init__(
         self,
         parent: _SupportsParent,
+        *,
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> None:
         self.parent: Final = parent
         self._default_action: Final = default_action
         self._default_crops: Final[tuple[Crop, ...] | None] = default_crops
         self._default_mask: Final = default_mask
+        self._default_refresh: Final = default_refresh
         self._default_resize: Final = default_resize
 
     @property
     @override
     def default_action(self) -> Action:
-        return self._default_action or self.parent.default_action
+        return if_none(self._default_action, self.parent.default_action)
 
     @property
     @override
     def default_crops(self) -> tuple[Crop, ...] | None:
-        return (
-            self.parent.default_crops
-            if self._default_crops is None
-            else self._default_crops
-        )
+        return if_none(self._default_crops, self.parent.default_crops)
 
     @property
     @override
     def default_mask(self) -> Action:
-        return self._default_mask or self.parent.default_mask
+        return if_none(self._default_mask, self.parent.default_mask)
+
+    @property
+    @override
+    def default_refresh(self) -> bool:
+        return if_none(self._default_refresh, self.parent.default_refresh)
 
     @property
     @override
     def default_resize(self) -> Resize | None:
-        return (
-            self.parent.default_resize
-            if self._default_resize is None
-            else self._default_resize
-        )
+        return if_none(self._default_resize, self.parent.default_resize)
 
 
 @final
@@ -154,14 +163,16 @@ class Group(_DefaultsMixin, _SupportsParent):
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> None:
         super().__init__(
             parent,
-            default_action,
-            default_crops,
-            default_mask,
-            default_resize,
+            default_action=default_action,
+            default_crops=default_crops,
+            default_mask=default_mask,
+            default_refresh=default_refresh,
+            default_resize=default_resize,
         )
         self._default_layer: Final = Layer(self)
         self.layers: Final[dict[str, Layer]] = {}
@@ -172,9 +183,11 @@ class Group(_DefaultsMixin, _SupportsParent):
         name: str,
         action: Action | None = None,
         mask: Action | None = None,
-        resize: Resize | None = None,
+        refresh: bool | None = None,
     ) -> None:
-        self.layers[name] = Layer(self, action=action, mask=mask, resize=resize)
+        self.layers[name] = Layer(
+            self, action=action, mask=mask, refresh=refresh
+        )
 
     def add_group(
         self,
@@ -182,6 +195,7 @@ class Group(_DefaultsMixin, _SupportsParent):
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> Group:
         group = self.groups.get(name)
@@ -194,6 +208,7 @@ class Group(_DefaultsMixin, _SupportsParent):
             default_action=default_action,
             default_crops=default_crops,
             default_mask=default_mask,
+            default_refresh=default_refresh,
             default_resize=default_resize,
         )
         self.groups[name] = group
@@ -202,17 +217,16 @@ class Group(_DefaultsMixin, _SupportsParent):
     def get_layer(self, path: Iterable[str]) -> Layer:
         head, *tail = path
 
-        if tail:
-            group = self.groups.get(head)
-            return (
-                self._default_layer if group is None else group.get_layer(tail)
-            )
-        else:
+        if not tail:
             return self.layers.get(head, self._default_layer)
+
+        group = self.groups.get(head)
+        return self._default_layer if group is None else group.get_layer(tail)
 
 
 @final
 class Export(_DefaultsMixin, _SupportsParent):
+    @override
     def __init__(
         self,
         parent: XCF,
@@ -222,14 +236,16 @@ class Export(_DefaultsMixin, _SupportsParent):
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> None:
         super().__init__(
             parent,
-            default_action,
-            default_crops,
-            default_mask,
-            default_resize,
+            default_action=default_action,
+            default_crops=default_crops,
+            default_mask=default_mask,
+            default_refresh=default_refresh,
+            default_resize=default_resize,
         )
         self.xcf: Final = parent
         self._path: Final = path
@@ -255,14 +271,14 @@ class Export(_DefaultsMixin, _SupportsParent):
         name: str,
         action: Action | None,
         mask: Action | None = None,
-        resize: Resize | None = None,
+        refresh: bool | None = None,
     ) -> None:
-        self.root.add_layer(name, action, mask=mask, resize=resize)
+        self.root.add_layer(name, action, mask=mask, refresh=refresh)
 
     def add_group(self, name: str, default_action: Action | None = None):
         return self.root.add_group(name, default_action=default_action)
 
-    def get_layer(self, path: Iterable[str]):
+    def get_layer(self, path: Iterable[str]) -> Layer:
         return self.root.get_layer(path)
 
 
@@ -275,14 +291,16 @@ class XCF(_DefaultsMixin, _SupportsParent):
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> None:
         super().__init__(
             parent,
-            default_action,
-            default_crops,
-            default_mask,
-            default_resize,
+            default_action=default_action,
+            default_crops=default_crops,
+            default_mask=default_mask,
+            default_refresh=default_refresh,
+            default_resize=default_resize,
         )
         self.path = path
         self.exports: Final[dict[Path, Export]] = {}
@@ -295,6 +313,7 @@ class XCF(_DefaultsMixin, _SupportsParent):
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> Export:
         export = Export(
@@ -305,6 +324,7 @@ class XCF(_DefaultsMixin, _SupportsParent):
             default_action=default_action,
             default_crops=default_crops,
             default_mask=default_mask,
+            default_refresh=default_refresh,
             default_resize=default_resize,
         )
 
@@ -313,21 +333,49 @@ class XCF(_DefaultsMixin, _SupportsParent):
 
 
 @final
-class Manifest:
+class Manifest(_SupportsParent):
     def __init__(
         self,
         database_path: Path,
+        *,
         default_action: Action = Action.LEAVE,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action = Action.LEAVE,
+        default_refresh: bool = False,
         default_resize: Resize | None = None,
     ) -> None:
         self.database_path = database_path
-        self.default_crops = default_crops
-        self.default_action = default_action
-        self.default_mask = default_mask
-        self.default_resize = default_resize
+        self._default_action = default_action
+        self._default_crops = default_crops
+        self._default_mask = default_mask
+        self._default_refresh = default_refresh
+        self._default_resize = default_resize
         self.xcfs: Final[dict[Path, XCF]] = {}
+
+    @property
+    @override
+    def default_crops(self) -> tuple[Crop, ...] | None:
+        return self._default_crops
+
+    @property
+    @override
+    def default_action(self) -> Action:
+        return self._default_action
+
+    @property
+    @override
+    def default_mask(self) -> Action:
+        return self._default_mask
+
+    @property
+    @override
+    def default_refresh(self) -> bool:
+        return self._default_refresh
+
+    @property
+    @override
+    def default_resize(self) -> Resize | None:
+        return self._default_resize
 
     def add_xcf(
         self,
@@ -335,6 +383,7 @@ class Manifest:
         default_action: Action | None = None,
         default_crops: tuple[Crop, ...] | None = None,
         default_mask: Action | None = None,
+        default_refresh: bool | None = None,
         default_resize: Resize | None = None,
     ) -> XCF:
         xcf = XCF(
@@ -343,6 +392,7 @@ class Manifest:
             default_action=default_action,
             default_crops=default_crops,
             default_mask=default_mask,
+            default_refresh=default_refresh,
             default_resize=default_resize,
         )
         self.xcfs[xcf.path] = xcf
@@ -389,6 +439,7 @@ def _add_actions_from_model(
             child_group = group.add_group(
                 group_model.group,
                 default_action=_create_action_from_model(group_model.default),
+                default_refresh=group_model.refresh,
             )
             _add_actions_from_model(child_group, group_model.show, Action.SHOW)
             _add_actions_from_model(child_group, group_model.hide, Action.HIDE)
@@ -396,10 +447,11 @@ def _add_actions_from_model(
                 child_group, group_model.leave, Action.LEAVE
             )
 
-        case models.Layer(layer=name, mask=mask):
+        case models.Layer(layer=name, mask=mask, refresh=refresh):
             group.add_layer(
                 name,
                 action=action,
+                refresh=refresh,
                 mask=_create_action_from_model(mask),
             )
 
@@ -484,6 +536,7 @@ def _add_export_from_model(
         origin=export_model.origin,
         default_action=_create_action_from_model(export_model.default),
         default_crops=_create_crops_from_model(export_model.crop),
+        default_refresh=export_model.refresh,
         default_resize=_create_resize_from_model(export_model.resize),
     )
     _add_actions_from_model(export.root, export_model.show, Action.SHOW)
@@ -501,6 +554,7 @@ def _add_xcf_from_model(
     xcf = manifest.add_xcf(
         root_dir / xcf_path,
         default_action=_create_action_from_model(xcf_model.default),
+        default_refresh=xcf_model.refresh,
         default_resize=_create_resize_from_model(xcf_model.resize),
     )
 
@@ -539,6 +593,7 @@ def _create_manifest_from_model(
     manifest = Manifest(
         root_dir / manifest_model.database,
         default_crops=_create_crops_from_model(manifest_model.crop),
+        default_refresh=if_none(manifest_model.refresh, False),
         default_resize=_create_resize_from_model(manifest_model.resize),
     )
 
